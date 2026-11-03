@@ -207,14 +207,14 @@ export function AddPaymentModal({ debt, open, onOpenChange, onSuccess }: AddPaym
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
-              className="rounded-xl h-10 text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+              className="rounded-xl h-10 text-xs font-semibold border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer transition-colors"
             >
               Bekor qilish
             </Button>
             <Button
               type="submit"
               disabled={loading}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl h-10 text-xs font-bold shadow-md shadow-emerald-600/20"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl h-10 text-xs font-bold shadow-md shadow-emerald-600/20 cursor-pointer transition-colors disabled:cursor-not-allowed"
             >
               {loading ? 'Yuklanmoqda...' : 'To\'lovni Saqlash'}
             </Button>

@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { ThemeToggle } from '@/components/theme/theme-toggle'
 
 
 
@@ -39,20 +40,21 @@ export default function ContactPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 text-slate-900 dark:text-slate-100">
       {/* Header */}
-      <header className="bg-white border-b">
-        <div className="container mx-auto px-4 py-4">
+      <header className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40">
+        <div className="container mx-auto px-4 py-3">
           <div className="flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold text-blue-600">Qarz Daftari</h1>
+              <h1 className="text-2xl font-bold text-blue-600 dark:text-blue-400">Qarz Daftari</h1>
             </Link>
-            <div className="flex gap-2">
-              <Button variant="outline" asChild>
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <Button variant="outline" size="sm" asChild className="border-slate-200 dark:border-slate-700">
                 <Link href="/login">Kirish</Link>
               </Button>
-              <Button asChild>
-                <Link href="/register">Ro'yxatdan o'tish</Link>
+              <Button size="sm" asChild className="bg-blue-600 hover:bg-blue-700 text-white">
+                <Link href="/register">Ro&apos;yxatdan o&apos;tish</Link>
               </Button>
             </div>
           </div>
@@ -64,8 +66,8 @@ export default function ContactPage() {
         <div className="max-w-4xl mx-auto">
           {/* Hero */}
           <div className="text-center mb-12">
-            <h1 className="text-4xl font-bold mb-4">Yordam Markazi</h1>
-            <p className="text-xl text-slate-600">
+            <h1 className="text-4xl font-bold mb-4 text-slate-900 dark:text-slate-100">Yordam Markazi</h1>
+            <p className="text-xl text-slate-600 dark:text-slate-400">
               Sizga qanday yordam berishimiz mumkin?
             </p>
           </div>
@@ -101,7 +103,7 @@ export default function ContactPage() {
                 >
                   boriyevdev08@gmail.com
                 </a>
-                <p className="text-sm text-slate-600 mt-2">
+                <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">
                   24 soat ichida javob beramiz
                 </p>
               </CardContent>
@@ -110,9 +112,9 @@ export default function ContactPage() {
             {/* Phone Support */}
             <Card>
               <CardHeader>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
+                <div className="w-12 h-12 bg-green-100 dark:bg-green-950/60 rounded-lg flex items-center justify-center mb-4">
                   <svg
-                    className="w-6 h-6 text-green-600"
+                    className="w-6 h-6 text-green-600 dark:text-green-400"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -137,7 +139,7 @@ export default function ContactPage() {
                 >
                   +998 (90) 443-55-67
                 </a>
-                <p className="text-sm text-slate-600 mt-2">
+                <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">
                   Ish kunlari 9:00 - 18:00
                 </p>
               </CardContent>
@@ -146,9 +148,9 @@ export default function ContactPage() {
             {/* Telegram Support */}
             <Card>
               <CardHeader>
-                <div className="w-12 h-12 bg-sky-100 rounded-lg flex items-center justify-center mb-4">
+                <div className="w-12 h-12 bg-sky-100 dark:bg-sky-950/60 rounded-lg flex items-center justify-center mb-4">
                   <svg
-                    className="w-6 h-6 text-sky-600"
+                    className="w-6 h-6 text-sky-600 dark:text-sky-400"
                     fill="currentColor"
                     viewBox="0 0 24 24"
                   >
@@ -169,7 +171,7 @@ export default function ContactPage() {
                 >
                   @qarzdaftari_support_bot
                 </a>
-                <p className="text-sm text-slate-600 mt-2">
+                <p className="text-sm text-slate-600 dark:text-slate-400 mt-2">
                   Tez javob olish uchun
                 </p>
               </CardContent>
@@ -185,7 +187,7 @@ export default function ContactPage() {
                   <CardTitle className="text-lg">Qarz Daftari nima?</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-slate-600">
+                  <p className="text-slate-600 dark:text-slate-400">
                     Qarz Daftari - bu do'kon egalari va tadbirkorlar uchun zamonaviy qarz boshqaruv platformasi. 
                     Siz qarzlaringizni oson nazorat qilishingiz, SMS eslatmalar yuborishingiz va to'liq hisobotlarni olishingiz mumkin.
                   </p>
@@ -197,7 +199,7 @@ export default function ContactPage() {
                   <CardTitle className="text-lg">Qanday narx? Bepulmi?</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-slate-600">
+                  <p className="text-slate-600 dark:text-slate-400">
                     Ha! Biz FREE tarif taklif qilamiz - 50 tagacha qarz va asosiy funksiyalar bepul. 
                     Ko'proq funksiyalar uchun PLUS (49,900 so'm/oy) va PRO (99,900 so'm/oy) tariflar mavjud.
                   </p>
@@ -209,7 +211,7 @@ export default function ContactPage() {
                   <CardTitle className="text-lg">SMS eslatmalar qanday ishlaydi?</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-slate-600">
+                  <p className="text-slate-600 dark:text-slate-400">
                     SMS kreditleri alohida sotib olinadi. Siz kerakli miqdorda SMS paket xarid qilasiz va 
                     qarzdorlaringizga avtomatik eslatmalar yuboriladi. PRO userlarga chegirmalar va bonuslar mavjud.
                   </p>
@@ -221,7 +223,7 @@ export default function ContactPage() {
                   <CardTitle className="text-lg">Ma'lumotlarim xavfsizmi?</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-slate-600">
+                  <p className="text-slate-600 dark:text-slate-400">
                     Ha! Barcha ma'lumotlar shifrlangan va xavfsiz serverda saqlanadi. Faqat siz o'z ma'lumotlaringizni 
                     ko'ra olasiz. Biz hech qachon ma'lumotlaringizni uchinchi shaxslarga sotmaymiz.
                   </p>
@@ -233,7 +235,7 @@ export default function ContactPage() {
                   <CardTitle className="text-lg">Mobil app bormi?</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-slate-600">
+                  <p className="text-slate-600 dark:text-slate-400">
                     Hozircha bizning platformamiz PWA (Progressive Web App) sifatida ishlaydi - ya'ni brauzerdan 
                     to'g'ridan-to'g'ri telefoningizga o'rnatishingiz mumkin va u mobil app kabi ishlaydi.
                   </p>
@@ -252,9 +254,9 @@ export default function ContactPage() {
             </CardHeader>
             <CardContent>
               {success ? (
-                <Alert className="border-green-200 bg-green-50">
+                <Alert className="border-green-200 dark:border-emerald-800 bg-green-50 dark:bg-emerald-950/40">
                   <svg
-                    className="h-5 w-5 text-green-600"
+                    className="h-5 w-5 text-green-600 dark:text-emerald-400"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -267,10 +269,10 @@ export default function ContactPage() {
                     />
                   </svg>
                   <div className="ml-3">
-                    <h3 className="text-sm font-medium text-green-800">
+                    <h3 className="text-sm font-medium text-green-800 dark:text-emerald-300">
                       Xabaringiz yuborildi!
                     </h3>
-                    <p className="mt-1 text-sm text-green-700">
+                    <p className="mt-1 text-sm text-green-700 dark:text-emerald-400">
                       Tez orada sizga javob beramiz. Emailingizni tekshiring.
                     </p>
                   </div>
@@ -373,19 +375,19 @@ export default function ContactPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t bg-white mt-16">
+      <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 mt-16 text-slate-600 dark:text-slate-400">
         <div className="container mx-auto px-4 py-8">
-          <div className="text-center text-slate-600">
+          <div className="text-center text-slate-600 dark:text-slate-400">
             <p>&copy; 2026 Qarz Daftari. Barcha huquqlar himoyalangan.</p>
             <div className="flex gap-4 justify-center mt-4 text-sm">
-              <Link href="/" className="hover:text-blue-600">
+              <Link href="/" className="hover:text-blue-600 dark:hover:text-blue-400">
                 Bosh sahifa
               </Link>
-              <Link href="/login" className="hover:text-blue-600">
+              <Link href="/login" className="hover:text-blue-600 dark:hover:text-blue-400">
                 Kirish
               </Link>
-              <Link href="/register" className="hover:text-blue-600">
-                Ro'yxatdan o'tish
+              <Link href="/register" className="hover:text-blue-600 dark:hover:text-blue-400">
+                Ro&apos;yxatdan o&apos;tish
               </Link>
             </div>
           </div>
