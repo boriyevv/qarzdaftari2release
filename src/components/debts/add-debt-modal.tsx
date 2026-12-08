@@ -20,7 +20,9 @@ import {
   Clock,
   Calendar,
   CalendarDays,
+  Send,
 } from 'lucide-react'
+import { getTelegramShareUrl } from '@/lib/utils/telegram-reminders'
 import { playPingSound } from '@/lib/sounds'
 import { useUser } from '@/lib/contexts/user-context'
 import { nativeContacts, nativeHaptics } from '@/lib/native'
@@ -124,6 +126,9 @@ export function AddDebtModal({ open, onOpenChange, onSuccess, folderId }: AddDeb
 
   const [loading, setLoading] = useState(false)
   const [sendSMS, setSendSMS] = useState(false)
+  const [sendTelegram, setSendTelegram] = useState(true)
+  const [debtorTelegramLinked, setDebtorTelegramLinked] = useState<boolean | null>(null)
+  const [telegramBotUsername, setTelegramBotUsername] = useState('debtbookuz_bot')
   const [useCustomMessage, setUseCustomMessage] = useState(false)
   const [smsCredits, setSmsCredits] = useState(0)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -202,6 +207,30 @@ export function AddDebtModal({ open, onOpenChange, onSuccess, folderId }: AddDeb
 
     return () => clearTimeout(timer)
   }, [formData.debtor_name, open, selectedDebtorBadge])
+
+  // Check if debtor's phone is linked to Telegram bot
+  useEffect(() => {
+    const digits = formData.debtor_phone.replace(/\D/g, '')
+    if (!open || digits.length !== 9) {
+      setDebtorTelegramLinked(null)
+      return
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/telegram/link?check_debtor_phone=${encodeURIComponent(`+998${digits}`)}`)
+        if (res.ok) {
+          const json = await res.json()
+          setDebtorTelegramLinked(Boolean(json.linked))
+          if (json.botUsername) setTelegramBotUsername(json.botUsername)
+        }
+      } catch {
+        setDebtorTelegramLinked(null)
+      }
+    }, 250)
+
+    return () => clearTimeout(timer)
+  }, [formData.debtor_phone, open])
 
   const fetchSMSCredits = async () => {
     try {
@@ -324,6 +353,7 @@ export function AddDebtModal({ open, onOpenChange, onSuccess, folderId }: AddDeb
         debtor_name: formData.debtor_name.trim(),
         debtor_phone: fullPhone,
         amount: numAmount,
+        send_telegram_notification: hasPhone && sendTelegram,
       }
       if (formData.due_date) {
         debtPayload.due_date = formData.due_date
@@ -382,7 +412,23 @@ export function AddDebtModal({ open, onOpenChange, onSuccess, folderId }: AddDeb
 
         playPingSound()
         nativeHaptics.notification('success').catch(() => {})
-        toast.success("Qarz muvaffaqiyatli saqlandi!")
+        if (debtData.telegramNotification?.sent) {
+          toast.success("Qarz saqlandi va qarzdorga Telegram xabari yuborildi!")
+        } else if (hasPhone && sendTelegram && debtData.telegramNotification?.reason === 'not_linked') {
+          const inviteUrl = `https://t.me/${telegramBotUsername}?start=debtor`
+          const shareText = `Assalomu alaykum! Do'konimizdagi qarzlaringiz haqida avtomatik Telegram xabarnoma olish uchun botga ulaning:`
+          toast.success("Qarz muvaffaqiyatli saqlandi!", {
+            description: "Qarzdor hali Telegram botga ulanmagan.",
+            action: {
+              label: "Botga taklif qilish",
+              onClick: () => {
+                window.open(getTelegramShareUrl(shareText, inviteUrl), '_blank', 'noopener,noreferrer')
+              },
+            },
+          })
+        } else {
+          toast.success("Qarz muvaffaqiyatli saqlandi!")
+        }
         onSuccess()
         onOpenChange(false)
       } catch (networkErr: any) {
@@ -777,6 +823,49 @@ export function AddDebtModal({ open, onOpenChange, onSuccess, folderId }: AddDeb
                 rows={2}
                 className="resize-none rounded-xl"
               />
+            </div>
+
+            {/* Telegram Notification Section */}
+            <div className="border border-sky-200/80 dark:border-sky-900/60 rounded-2xl p-3.5 bg-sky-50/50 dark:bg-sky-950/20">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2 flex-1">
+                  <Send className="w-5 h-5 text-sky-600 dark:text-sky-400 mt-0.5 shrink-0" />
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-semibold text-sm text-slate-900 dark:text-slate-100">Telegram xabarnoma</p>
+                      {hasPhone && debtorTelegramLinked === true && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                          ✅ Botga ulangan
+                        </span>
+                      )}
+                      {hasPhone && debtorTelegramLinked === false && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                          ⚠️ Botga ulanmagan
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {!hasPhone
+                        ? 'Telefon raqam kiritilmagan (Telegram nofaol)'
+                        : debtorTelegramLinked === false
+                        ? 'Qarzdor botga ulansa, avtomatik xabar boradi'
+                        : 'Qarzdorning Telegramiga umumiy ma\'lumot yuborish'}
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  checked={sendTelegram && hasPhone}
+                  disabled={!hasPhone}
+                  onCheckedChange={(checked) => {
+                    if (!hasPhone) {
+                      toast.info("Telegram xabarnoma uchun avval telefon raqamini kiriting")
+                      return
+                    }
+                    setSendTelegram(checked)
+                  }}
+                  className="shrink-0"
+                />
+              </div>
             </div>
 
             {/* SMS Section */}

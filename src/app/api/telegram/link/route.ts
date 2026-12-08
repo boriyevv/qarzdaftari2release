@@ -9,11 +9,22 @@ import { telegramService } from '@/lib/services/telegram.service'
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const user = await getCurrentUser()
     if (!user) {
       return NextResponse.json({ error: "Avtorizatsiyadan o'tilmagan" }, { status: 401 })
+    }
+
+    const checkDebtorPhone = request.nextUrl.searchParams.get('check_debtor_phone')
+    if (checkDebtorPhone) {
+      const adminSupabase = createAdminClient()
+      const link = await telegramService.getDebtorLinkByPhone(adminSupabase, checkDebtorPhone)
+      return NextResponse.json({
+        success: true,
+        linked: Boolean(link),
+        botUsername: telegramService.botUsername,
+      })
     }
 
     const settings = (user.locale_settings as any) || {}
@@ -23,6 +34,7 @@ export async function GET() {
     const isLinked = Boolean(telegramChatId)
     const reportTime = settings.telegram_daily_report_time || '09:00'
     const reportEnabled = settings.telegram_daily_report_enabled !== false
+    const debtorNotifyEnabled = settings.telegram_debtor_notify_enabled !== false
 
     const botUsername = telegramService.botUsername
     const deepLink = `https://t.me/${botUsername}?start=link_${user.id}`
@@ -35,6 +47,7 @@ export async function GET() {
       telegramLinkedAt,
       reportTime,
       reportEnabled,
+      debtorNotifyEnabled,
       botUsername,
       deepLink,
       isBotConfigured: telegramService.isConfigured(),
@@ -52,9 +65,35 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json().catch(() => ({}))
-    const { action, reportTime, reportEnabled } = body
+    const { action, reportTime, reportEnabled, debtorNotifyEnabled } = body
 
     const adminSupabase = createAdminClient()
+
+    if (action === 'update_debtor_notify') {
+      const enabled = Boolean(debtorNotifyEnabled)
+      const currentLocale =
+        typeof user.locale_settings === 'object' && user.locale_settings !== null
+          ? { ...(user.locale_settings as Record<string, any>) }
+          : {}
+      currentLocale.telegram_debtor_notify_enabled = enabled
+
+      const { error } = await adminSupabase
+        .from('users')
+        .update({ locale_settings: currentLocale, updated_at: new Date().toISOString() })
+        .eq('id', user.id)
+
+      if (error) {
+        return NextResponse.json({ error: 'Sozlamalarni saqlashda xatolik' }, { status: 500 })
+      }
+
+      return NextResponse.json({
+        success: true,
+        debtorNotifyEnabled: enabled,
+        message: enabled
+          ? 'Qarzdorlarga avtomatik Telegram xabarnoma yoqildi'
+          : "Qarzdorlarga avtomatik Telegram xabarnoma o'chirildi",
+      })
+    }
 
     if (action === 'update_report_settings') {
       const updated = await telegramService.updateReportSettings(adminSupabase, user.id, {

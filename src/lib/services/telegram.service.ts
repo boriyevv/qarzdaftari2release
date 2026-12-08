@@ -3,6 +3,8 @@
 
 import { SupabaseClient } from '@supabase/supabase-js'
 import { formatCurrency } from '@/lib/utils/currency'
+import { cleanPhoneNumber } from '@/lib/utils/phone'
+import { formatTelegramNewDebtNotification, NewDebtNotificationInfo } from '@/lib/utils/telegram-reminders'
 
 export interface TelegramSendMessageOptions {
   parse_mode?: 'HTML' | 'Markdown' | 'MarkdownV2'
@@ -11,6 +13,7 @@ export interface TelegramSendMessageOptions {
     keyboard?: Array<Array<{ text: string; web_app?: { url: string }; request_contact?: boolean }>>
     resize_keyboard?: boolean
     one_time_keyboard?: boolean
+    remove_keyboard?: boolean
   }
 }
 
@@ -378,6 +381,144 @@ class TelegramService {
       resize_keyboard: true,
       one_time_keyboard: false,
     }
+  }
+
+  /**
+   * Keyboard prompting a debtor to share their verified Telegram phone number
+   */
+  getDebtorRequestContactKeyboard() {
+    return {
+      keyboard: [
+        [
+          { text: '📱 Telefon raqamni ulashish', request_contact: true },
+        ],
+      ],
+      resize_keyboard: true,
+      one_time_keyboard: true,
+    }
+  }
+
+  /**
+   * Link or update a debtor's phone number with their Telegram chat_id
+   */
+  async linkDebtor(
+    supabase: SupabaseClient,
+    phone: string,
+    chatId: string | number,
+    username?: string,
+    fullName?: string
+  ): Promise<{ success: boolean; phone?: string; error?: string }> {
+    try {
+      const normalizedPhone = cleanPhoneNumber(phone)
+      if (!normalizedPhone || !normalizedPhone.startsWith('+')) {
+        return { success: false, error: 'Telefon raqam formati noto\'g\'ri' }
+      }
+
+      const now = new Date().toISOString()
+      const { error } = await supabase
+        .from('debtor_telegram_links')
+        .upsert(
+          {
+            phone: normalizedPhone,
+            telegram_chat_id: String(chatId),
+            telegram_username: username ? `@${username.replace(/^@/, '')}` : null,
+            full_name: fullName || null,
+            notifications_enabled: true,
+            updated_at: now,
+          },
+          { onConflict: 'phone' }
+        )
+
+      if (error) {
+        console.error('[TelegramService] linkDebtor upsert error:', error)
+        return { success: false, error: error.message }
+      }
+
+      return { success: true, phone: normalizedPhone }
+    } catch (err: any) {
+      console.error('[TelegramService] linkDebtor exception:', err)
+      return { success: false, error: err.message }
+    }
+  }
+
+  /**
+   * Look up a debtor's active Telegram link by phone number
+   */
+  async getDebtorLinkByPhone(supabase: SupabaseClient, phone: string) {
+    const normalizedPhone = cleanPhoneNumber(phone)
+    if (!normalizedPhone) return null
+
+    const { data, error } = await supabase
+      .from('debtor_telegram_links')
+      .select('id, phone, telegram_chat_id, telegram_username, notifications_enabled')
+      .eq('phone', normalizedPhone)
+      .eq('notifications_enabled', true)
+      .maybeSingle()
+
+    if (error) {
+      console.error('[TelegramService] getDebtorLinkByPhone error:', error)
+      return null
+    }
+    return data
+  }
+
+  /**
+   * Disable notifications for a debtor chat_id (e.g., if user blocked the bot)
+   */
+  async disableDebtorNotifications(supabase: SupabaseClient, chatId: string | number): Promise<void> {
+    try {
+      await supabase
+        .from('debtor_telegram_links')
+        .update({ notifications_enabled: false, updated_at: new Date().toISOString() })
+        .eq('telegram_chat_id', String(chatId))
+    } catch (err) {
+      console.error('[TelegramService] disableDebtorNotifications error:', err)
+    }
+  }
+
+  /**
+   * Send an automatic Telegram notification to a debtor when a new debt is recorded
+   */
+  async sendDebtorNewDebtNotification(
+    supabase: SupabaseClient,
+    info: NewDebtNotificationInfo,
+    appUrl: string = 'https://debtbook.uz'
+  ): Promise<{ sent: boolean; reason?: string }> {
+    if (!this.isConfigured()) {
+      return { sent: false, reason: 'not_configured' }
+    }
+
+    if (!info.debtorPhone) {
+      return { sent: false, reason: 'no_phone' }
+    }
+
+    const link = await this.getDebtorLinkByPhone(supabase, info.debtorPhone)
+    if (!link) {
+      return { sent: false, reason: 'not_linked' }
+    }
+
+    const safeUrl = appUrl.startsWith('https://') ? appUrl : 'https://debtbook.uz'
+    const statementUrl = `${safeUrl}/debtor/${encodeURIComponent(link.phone)}`
+    const text = formatTelegramNewDebtNotification(info)
+
+    const res = await this.sendMessage(link.telegram_chat_id, text, {
+      parse_mode: 'HTML',
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: '📄 Batafsil hisobot', url: statementUrl }],
+        ],
+      },
+    })
+
+    if (!res.ok) {
+      const desc = (res.description || '').toLowerCase()
+      if (desc.includes('blocked') || desc.includes('deactivated') || desc.includes('chat not found')) {
+        await this.disableDebtorNotifications(supabase, link.telegram_chat_id)
+      }
+      return { sent: false, reason: res.description || 'send_failed' }
+    }
+
+    return { sent: true }
   }
 }
 

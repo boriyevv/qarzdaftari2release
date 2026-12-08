@@ -279,10 +279,78 @@ export async function POST(request: NextRequest) {
     const username = message.from?.username || message.chat?.username || ''
     const text = (message.text || '').trim()
 
+    // 0. Handle shared contact (debtor phone verification)
+    if (message.contact) {
+      const contact = message.contact
+      if (contact.user_id && message.from?.id && contact.user_id !== message.from.id) {
+        await telegramService.sendMessage(
+          chatId,
+          `⚠️ Iltimos, faqat o'zingizning telefon raqamingizni ulashing.`,
+          { parse_mode: 'HTML' }
+        )
+        return NextResponse.json({ ok: true })
+      }
+
+      const fullName = [contact.first_name, contact.last_name].filter(Boolean).join(' ').trim()
+      const linkRes = await telegramService.linkDebtor(
+        adminSupabase,
+        contact.phone_number,
+        chatId,
+        username,
+        fullName
+      )
+
+      if (linkRes.success && linkRes.phone) {
+        const statementUrl = `${SAFE_APP_URL}/debtor/${encodeURIComponent(linkRes.phone)}`
+        await telegramService.sendMessage(
+          chatId,
+          `✅ <b>Telefon raqamingiz muvaffaqiyatli tasdiqlandi!</b>\n\n` +
+            `📞 Raqam: <code>${linkRes.phone}</code>\n\n` +
+            `Endi do'konlar nomingizga yangi qarz yozganida, sizga avtomatik ravishda Telegram orqali batafsil ma'lumot yuboriladi.`,
+          {
+            parse_mode: 'HTML',
+            reply_markup: { remove_keyboard: true },
+          }
+        )
+        await telegramService.sendMessage(
+          chatId,
+          `📄 Joriy qarz hisobotingizni istalgan vaqtda quyidagi tugma orqali ko'rishingiz mumkin:`,
+          {
+            parse_mode: 'HTML',
+            reply_markup: {
+              inline_keyboard: [
+                [{ text: '📄 Mening qarzlarim', url: statementUrl }],
+              ],
+            },
+          }
+        )
+      } else {
+        await telegramService.sendMessage(
+          chatId,
+          `⚠️ Telefon raqamni saqlashda xatolik yuz berdi (${linkRes.error || 'noma\'lum xato'}). Iltimos, O'zbekiston (+998) raqamingizni ulashing.`,
+          { parse_mode: 'HTML' }
+        )
+      }
+      return NextResponse.json({ ok: true })
+    }
+
     // 1. Handle /start command
     if (text.startsWith('/start')) {
       const parts = text.split(' ')
       const payload = parts[1] || ''
+
+      // Case A0: Debtor onboarding deep-link: /start debtor or /start debtor_<anything>
+      if (payload === 'debtor' || payload.startsWith('debtor_')) {
+        const debtorWelcome =
+          `Assalomu alaykum! 📖 <b>Qarz Daftari</b> xabarnoma botiga xush kelibsiz.\n\n` +
+          `Do'kondan yozilgan yangi qarzlar va umumiy hisobingiz haqida avtomatik ogohlantirish olish uchun quyidagi tugma orqali telefon raqamingizni tasdiqlang:`
+
+        await telegramService.sendMessage(chatId, debtorWelcome, {
+          parse_mode: 'HTML',
+          reply_markup: telegramService.getDebtorRequestContactKeyboard(),
+        })
+        return NextResponse.json({ ok: true })
+      }
 
       // Case A: Deep-link account linking: /start link_<userId>
       if (payload.startsWith('link_')) {
@@ -327,18 +395,16 @@ export async function POST(request: NextRequest) {
         })
       } else {
         const guestMsg = `Assalomu alaykum! 📖 <b>Qarz Daftari</b> rasmiy botiga xush kelibsiz.\n\n` +
-          `Do'koningiz hisobini botga ulash va kunlik hisobotlarni olish uchun:\n` +
+          `👤 <b>Agar siz mijoz (qarzdor) bo'lsangiz:</b>\n` +
+          `Do'konlar nomingizga qarz yozganida Telegramda avtomatik ogohlantirish olish uchun pastdagi <b>«📱 Telefon raqamni ulashish»</b> tugmasini bosing.\n\n` +
+          `🏪 <b>Agar siz do'kon egasi bo'lsangiz:</b>\n` +
           `1️⃣ <a href="${APP_URL}">debtbook.uz</a> saytiga kiring\n` +
           `2️⃣ <b>Profil</b> bo'limiga o'ting\n` +
           `3️⃣ <b>«Telegram botga ulash»</b> tugmasini bosing.`
 
         await telegramService.sendMessage(chatId, guestMsg, {
           parse_mode: 'HTML',
-          reply_markup: {
-            inline_keyboard: [
-              [{ text: "🌐 debtbook.uz ga o'tish", url: `${SAFE_APP_URL}/profile` }],
-            ],
-          },
+          reply_markup: telegramService.getDebtorRequestContactKeyboard(),
         })
       }
 

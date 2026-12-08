@@ -71,6 +71,62 @@ export function getTelegramDirectPhoneUrl(phone: string): string {
   return `https://t.me/+${digits}`
 }
 
+export interface NewDebtNotificationInfo {
+  debtorName: string
+  debtorPhone: string
+  newAmount: number
+  totalRemainingAmount: number
+  debtDate: string
+  dueDate?: string | null
+  note?: string | null
+  storeName?: string
+  storePhone?: string
+}
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+}
+
+/**
+ * Format an automatic Telegram notification in Uzbek when a new debt is recorded
+ */
+export function formatTelegramNewDebtNotification(info: NewDebtNotificationInfo): string {
+  const storeTitle = escapeHtml(info.storeName || 'Qarz Daftari')
+  const debtorTitle = escapeHtml(info.debtorName)
+  const formattedNew = formatCurrency(info.newAmount)
+  const formattedTotal = formatCurrency(info.totalRemainingAmount)
+  const debtDateStr = info.debtDate
+    ? new Date(info.debtDate).toLocaleDateString('uz-UZ')
+    : new Date().toLocaleDateString('uz-UZ')
+
+  let details = `🆕 <b>Yangi qarz summasi:</b> ${formattedNew} so'm\n`
+  details += `📅 <b>Sana:</b> ${debtDateStr}\n`
+
+  if (info.dueDate) {
+    const dueDateStr = new Date(info.dueDate).toLocaleDateString('uz-UZ')
+    details += `⏳ <b>To'lov muddati:</b> ${dueDateStr}\n`
+  }
+
+  if (info.note && info.note.trim()) {
+    details += `📝 <b>Izoh:</b> ${escapeHtml(info.note.trim())}\n`
+  }
+
+  const storePhoneLine = info.storePhone ? `\n📞 Aloqa: <code>${escapeHtml(info.storePhone)}</code>` : ''
+
+  return (
+    `Assalomu alaykum, Hurmatli <b>${debtorTitle}</b>!\n\n` +
+    `🏪 <b>${storeTitle}</b> do'konida nomingizga yangi qarz yozildi:${storePhoneLine}\n` +
+    `━━━━━━━━━━━━━━━━━━━━\n` +
+    details +
+    `━━━━━━━━━━━━━━━━━━━━\n` +
+    `💰 <b>Jami umumiy qarz qoldig'ingiz:</b> <b>${formattedTotal} so'm</b>\n\n` +
+    `<i>Batafsil hisob-kitob varaqasini quyidagi tugma orqali ko'rishingiz mumkin.</i>`
+  )
+}
+
 /**
  * Call API to record that a reminder was dispatched
  */

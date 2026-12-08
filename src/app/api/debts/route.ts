@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getCurrentUser } from '@/lib/auth/middleware'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { telegramService } from '@/lib/services/telegram.service'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -94,6 +95,7 @@ const createDebtSchema = z.object({
   debt_date: z.string().nullable().optional().or(z.literal('')).transform((val) => val || undefined),
   due_date: z.string().nullable().optional().or(z.literal('')).transform((val) => val || null),
   note: z.string().nullable().optional().or(z.literal('')).transform((val) => val || null),
+  send_telegram_notification: z.boolean().optional(),
 })
 
 export async function POST(request: Request) {
@@ -184,7 +186,64 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Qarz yaratishda xato' }, { status: 500 })
     }
 
-    return NextResponse.json({ debt })
+    // Automatic Telegram notification to debtor (non-blocking for debt creation)
+    let telegramNotification: { sent: boolean; reason?: string } = { sent: false, reason: 'skipped' }
+
+    if (result.data.debtor_phone && result.data.send_telegram_notification !== false) {
+      try {
+        const { data: storeOwner } = await adminSupabase
+          .from('users')
+          .select('store_name, full_name, phone, locale_settings')
+          .eq('id', storeOwnerId)
+          .single()
+
+        const storeLocale = (storeOwner?.locale_settings as Record<string, any>) || {}
+        const autoNotifyEnabled = storeLocale.telegram_debtor_notify_enabled !== false
+
+        if (!autoNotifyEnabled) {
+          telegramNotification = { sent: false, reason: 'disabled_by_store' }
+        } else {
+          // Calculate debtor's total remaining balance across active debts at this store
+          const { data: activeDebts } = await adminSupabase
+            .from('debts')
+            .select('amount, paid_amount')
+            .eq('user_id', storeOwnerId)
+            .eq('debtor_phone', result.data.debtor_phone)
+            .in('status', ['pending', 'overdue'])
+            .is('deleted_at', null)
+
+          const totalRemainingAmount = (activeDebts || []).reduce(
+            (sum, d) => sum + Math.max(0, (d.amount || 0) - (d.paid_amount || 0)),
+            0
+          )
+
+          // Strip internal cashier tag from debtor-facing note
+          const cleanNote = result.data.note || null
+          const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://debtbook.uz'
+
+          telegramNotification = await telegramService.sendDebtorNewDebtNotification(
+            adminSupabase,
+            {
+              debtorName: result.data.debtor_name,
+              debtorPhone: result.data.debtor_phone,
+              newAmount: result.data.amount,
+              totalRemainingAmount: totalRemainingAmount || result.data.amount,
+              debtDate: debt.debt_date,
+              dueDate: debt.due_date,
+              note: cleanNote,
+              storeName: storeOwner?.store_name || storeOwner?.full_name || 'Qarz Daftari',
+              storePhone: storeOwner?.phone || undefined,
+            },
+            appUrl
+          )
+        }
+      } catch (notifyErr) {
+        console.error('Debtor Telegram notification error:', notifyErr)
+        telegramNotification = { sent: false, reason: 'error' }
+      }
+    }
+
+    return NextResponse.json({ debt, telegramNotification })
   } catch (error) {
     console.error('Debts POST error:', error)
     return NextResponse.json({ error: 'Server xatosi' }, { status: 500 })

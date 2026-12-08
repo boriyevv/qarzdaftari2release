@@ -411,6 +411,38 @@ export interface Database {
           external_id?: string | null
         }
       }
+      debtor_telegram_links: {
+        Row: {
+          id: string
+          phone: string
+          telegram_chat_id: string
+          telegram_username: string | null
+          full_name: string | null
+          notifications_enabled: boolean
+          linked_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          phone: string
+          telegram_chat_id: string
+          telegram_username?: string | null
+          full_name?: string | null
+          notifications_enabled?: boolean
+          linked_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          phone?: string
+          telegram_chat_id?: string
+          telegram_username?: string | null
+          full_name?: string | null
+          notifications_enabled?: boolean
+          linked_at?: string
+          updated_at?: string
+        }
+      }
     }
   }
 }
@@ -424,6 +456,7 @@ export type SMSCredit = Database['public']['Tables']['sms_credits']['Row']
 export type PaymentTransaction = Database['public']['Tables']['payment_transactions']['Row']
 export type Subscription = Database['public']['Tables']['subscriptions']['Row']
 export type ActivityLog = Database['public']['Tables']['activity_logs']['Row']
+export type DebtorTelegramLink = Database['public']['Tables']['debtor_telegram_links']['Row']
 
 // Insert types
 export type UserInsert = Database['public']['Tables']['users']['Insert']

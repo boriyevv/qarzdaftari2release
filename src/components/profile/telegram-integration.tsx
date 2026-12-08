@@ -37,6 +37,7 @@ export function TelegramIntegration() {
     telegramLinkedAt?: string | null
     reportTime?: string
     reportEnabled?: boolean
+    debtorNotifyEnabled?: boolean
     botUsername: string
     deepLink: string
     isBotConfigured: boolean
@@ -47,6 +48,7 @@ export function TelegramIntegration() {
   const [unlinking, setUnlinking] = useState(false)
   const [reportTime, setReportTime] = useState('09:00')
   const [reportEnabled, setReportEnabled] = useState(true)
+  const [debtorNotifyEnabled, setDebtorNotifyEnabled] = useState(true)
   const [savingSettings, setSavingSettings] = useState(false)
 
   const loadStatus = async () => {
@@ -57,11 +59,37 @@ export function TelegramIntegration() {
         setData(json)
         if (json.reportTime) setReportTime(json.reportTime)
         if (json.reportEnabled !== undefined) setReportEnabled(json.reportEnabled)
+        if (json.debtorNotifyEnabled !== undefined) setDebtorNotifyEnabled(json.debtorNotifyEnabled)
       }
     } catch (e) {
       console.error('Failed to load telegram connection status:', e)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleToggleDebtorNotify = async (checked: boolean) => {
+    setSavingSettings(true)
+    try {
+      const res = await fetch('/api/telegram/link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'update_debtor_notify',
+          debtorNotifyEnabled: checked,
+        }),
+      })
+      const json = await res.json()
+      if (res.ok && json.success) {
+        setDebtorNotifyEnabled(checked)
+        toast.success(json.message)
+      } else {
+        toast.error(json.error || "Sozlamalarni saqlab bo'lmadi")
+      }
+    } catch {
+      toast.error('Tarmoq xatosi yuz berdi')
+    } finally {
+      setSavingSettings(false)
     }
   }
 
@@ -409,6 +437,31 @@ export function TelegramIntegration() {
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Automatic Debtor Telegram Notifications Setting */}
+        {!loading && (
+          <div className="mt-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-4">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <Send className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                    Qarzdorlarga avtomatik Telegram xabarnoma
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Yangi qarz yozilganda, botga ulangan qarzdorga Telegram orqali avtomatik xabar yuborish
+                </p>
+              </div>
+
+              <Switch
+                checked={debtorNotifyEnabled}
+                onCheckedChange={handleToggleDebtorNotify}
+                disabled={savingSettings}
+              />
             </div>
           </div>
         )}
